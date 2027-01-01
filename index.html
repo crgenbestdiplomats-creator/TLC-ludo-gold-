@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TLC Gold Ludo</title>
+<style>
+:root{color-scheme:light}*{forced-color-adjust:none;box-sizing:border-box}
+body{margin:0;font-family:Arial;background:#07130d;color:#fff;text-align:center}
+header{padding:15px;background:#0b2015;border-bottom:2px solid #d4af37;display:flex;justify-content:space-between}
+.logo{font-size:21px;font-weight:bold;color:#d4af37}
+.wallet{background:#d4af37;color:#000;padding:7px 13px;border-radius:20px;font-weight:bold}
+h1{color:#d4af37}.small{color:#ccc;font-size:13px}
+.btn{background:#d4af37;border:0;padding:13px 24px;border-radius:25px;font-weight:bold;cursor:pointer}
+.rooms{padding:14px;display:grid;gap:11px;max-width:650px;margin:auto}
+.room{background:#10281a;border:1px solid #d4af37;border-radius:15px;padding:15px;display:flex;justify-content:space-between;align-items:center;text-align:left}
+.play{background:#1db954;color:#fff;border:0;padding:10px 17px;border-radius:20px;font-weight:bold}
+#game{display:none;padding:10px}
+#wrap{position:relative;width:94vw;height:94vw;max-width:450px;max-height:450px;margin:auto;background:#fff;border:4px solid #d4af37;border-radius:12px;overflow:hidden}
+#board{display:grid;grid-template-columns:repeat(15,1fr);grid-template-rows:repeat(15,1fr);width:100%;height:100%}
+.cell{border:1px solid #999;font-size:11px;display:flex;align-items:center;justify-content:center;color:#333}
+.token{position:absolute;width:5.5%;height:5.5%;border-radius:50%;border:2px solid #fff;transform:translate(-50%,-50%);font-size:12px;font-weight:bold;z-index:3;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 5px #0008;color:#fff}
+.red{background:#e53935}.green{background:#43a047}.blue{background:#1e88e5}.yellow{background:#f9a825}
+#dice{font-size:36px;margin:5px}
+select{padding:10px;border-radius:20px;font-weight:bold}
+.buy{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:0 10px 15px}
+</style></head>
+<body>
+<div id="lobby">
+<header><div class="logo">♟ TLC GOLD LUDO</div><div class="wallet">🪙 <span id="coins">1000</span></div></header>
+<h1>Play. Win. Cash Out.</h1>
+<p>18+ only • Winner takes 75% of pot • Test coins: 1000 free</p>
+<button class="btn" onclick="alert('Google Login connects on real website. Use your PayPal email.')">Login with Google</button>
+<p class="small">Choose mode:</p>
+<select id="mode"><option value="2">2 Players</option><option value="4">4 Players</option></select>
+<div class="rooms" id="rooms"></div>
+<p class="small"><b>Buy Coins with Paynow</b></p>
+<div class="buy">
+<button class="btn" onclick="buyCoins(1,100)">$1<br>100 🪙</button>
+<button class="btn" onclick="buyCoins(5,500)">$5<br>500 🪙</button>
+<button class="btn" onclick="buyCoins(10,1000)">$10<br>1000 🪙</button>
+<button class="btn" onclick="buyCoins(20,2000)">$20<br>2000 🪙</button>
+<button class="btn" onclick="buyCoins(50,5000)">$50<br>5000 🪙</button>
+<button class="btn" onclick="buyCoins(100,10000)">$100<br>10000 🪙</button>
+</div>
+<p class="small">Cash out minimum $5 via PayPal</p>
+</div>
+<div id="game">
+<h2 style="color:#d4af37" id="roomTitle"></h2>
+<div id="pot"></div>
+<div id="wrap"><div id="board"></div><div id="tokens"></div></div>
+<div id="msg">Your turn. Roll!</div>
+<div id="dice">🎲</div>
+<button class="btn" onclick="roll()">ROLL DICE</button>
+<button class="btn" onclick="back()">LEAVE</button>
+</div>
+<script>
+let coins=1000,entry=0,players=[],turnIndex=0,dice=0,waiting=false,finished=false;
+const rooms=[["Free Practice",0],["Bronze Room",10],["Silver Room",50],["Gold Room",100],["Diamond Room",250],["Royal Room",500],["Champion Room",1000]];
+const path=[[1,6],[2,6],[3,6],[4,6],[5,6],[6,5],[6,4],[6,3],[6,2],[6,1],[6,0],[7,0],[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[9,6],[10,6],[11,6],[12,6],[13,6],[14,6],[14,7],[14,8],[13,8],[12,8],[11,8],[10,8],[9,8],[8,9],[8,10],[8,11],[8,12],[8,13],[8,14],[7,14],[6,14],[6,13],[6,12],[6,11],[6,10],[6,9],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8],[0,7],[0,6]];
+const start={red:0,green:13,blue:26,yellow:39};
+const home={red:[[1,7],[2,7],[3,7],[4,7],[5,7]],green:[[7,1],[7,2],[7,3],[7,4],[7,5]],blue:[[13,7],[12,7],[11,7],[10,7],[9,7]],yellow:[[7,13],[7,12],[7,11],[7,10],[7,9]]};
+const base={red:[[1.5,10.5],[3.5,10.5],[1.5,12.5],[3.5,12.5]],green:[[1.5,1.5],[3.5,1.5],[1.5,3.5],[3.5,3.5]],blue:[[10.5,1.5],[12.5,1.5],[10.5,3.5],[12.5,3.5]],yellow:[[10.5,10.5],[12.5,10.5],[10.5,12.5],[12.5,12.5]]};
+const safe=[0,8,13,21,26,34,39,47];
+let pos={};
+document.getElementById("rooms").innerHTML=rooms.map(r=>`
+<div class="room"><div><b>${r[0]}</b><div class="small">Entry: ${r[1]} coins</div></div>
+<button class="play" onclick="joinRoom('${r[0]}',${r[1]})">PLAY</button></div>`).join("");
+function buyCoins(amount,coinsToBuy){
+ let email=prompt("Enter your email for Paynow receipt:");
+ if(!email)return;
+ window.location.href="/buy?user=player1&amount="+amount+"&coins="+coinsToBuy+"&email="+encodeURIComponent(email);
+}
+fetch("/balance?user=player1").then(r=>r.json()).then(d=>{
+ if(d.coins>0){coins=1000+d.coins;updateCoins()}
+}).catch(()=>{});
+function joinRoom(name,fee){
+ let count=+document.getElementById("mode").value;
+ if(coins<fee){alert("Not enough coins");return}
+ coins-=fee;entry=fee;updateCoins();
+ players=count==2?["red","blue"]:["red","green","blue","yellow"];
+ pos={};players.forEach(c=>pos[c]=[-1,-1,-1,-1]);
+ turnIndex=0;waiting=false;finished=false;
+ document.getElementById("lobby").style.display="none";
+ document.getElementById("game").style.display="block";
+ document.getElementById("roomTitle").textContent=name;
+ document.getElementById("pot").textContent="Pot: "+(fee*count)+" coins • Winner gets "+Math.floor(fee*count*0.75);
+ msg("🔴 Your turn. Roll a 6 to come out!");draw();
+}
+function back(){document.getElementById("game").style.display="none";document.getElementById("lobby").style.display="block"}
+function updateCoins(){document.getElementById("coins").textContent=coins}
+function cellColor(x,y){
+ if(x<6&&y>8)return"#ffcdd2";if(x>8&&y<6)return"#bbdefb";
+ if(x<6&&y<6)return"#c8e6c9";if(x>8&&y>8)return"#fff9c4";
+ if(y==7&&x>0&&x<6)return"#e53935";if(y==7&&x>8&&x<14)return"#1e88e5";
+ if(x==7&&y>0&&y<6)return"#43a047";if(x==7&&y>8&&y<14)return"#fdd835";
+ if(x==1&&y==6)return"#e53935";if(x==13&&y==8)return"#1e88e5";
+ if(x==8&&y==1)return"#43a047";if(x==6&&y==13)return"#fdd835";
+ if(x>=6&&x<=8&&y>=6&&y<=8)return"#d4af37";return"#ffffff";
+}
+function coord(c,p,i){
+ if(p==-1)return base[c][i];
+ if(p>=56)return[7+(i-1.5)*0.5,7];
+ if(p>50)return home[c][p-51];
+ return path[(start[c]+p)%52];
+}
+function draw(){
+ let h="";
+ for(let y=0;y<15;y++)for(let x=0;x<15;x++)
+  h+=`<div class="cell" style="background:${cellColor(x,y)}"></div>`;
+ document.getElementById("board").innerHTML=h;
+ h="";
+ players.forEach(c=>pos[c].forEach((p,i)=>{
+  let [x,y]=coord(c,p,i);
+  h+=`<div class="token ${c}" onclick="moveToken('${c}',${i})" style="left:${(x+0.5)/15*100}%;top:${(y+0.5)/15*100}%">${i+1}</div>`;
+ }));
+ document.getElementById("tokens").innerHTML=h;
+}
+function can(c){return pos[c].map((p,i)=>p<56&&(p!=-1||dice==6)&&p+dice<=56?i:-1).filter(i=>i>=0)}
+function roll(){
+ if(waiting||finished||players[turnIndex]!="red")return;
+ dice=1+Math.floor(Math.random()*6);showDice();
+ if(!can("red").length){msg("No move possible.");setTimeout(nextTurn,900)}
+ else{waiting=true;msg("You rolled "+dice+". Tap a red token.")}
+}
+function moveToken(c,i){
+ if(c!="red"||!waiting)return;
+ if(!can(c).includes(i)){msg("That token can't move.
